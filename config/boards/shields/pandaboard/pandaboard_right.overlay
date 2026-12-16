@@ -69,7 +69,9 @@
         reg = <0>;
         spi-max-frequency = <2000000>;
         irq-gpios = <&gpio0 6 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
-        cpi = <400>; /* steps of 200; the old 550 was rounded down to 400 */
+        /* steps of 200. Read at double the old 400 and halved by xy_halve in the
+         * listener below: same pointer speed, but a lone 1-count jitter rounds to 0. */
+        cpi = <800>;
         evt-type = <INPUT_EV_REL>;
         x-input-code = <INPUT_REL_X>;
         y-input-code = <INPUT_REL_Y>;
@@ -101,6 +103,14 @@
             type = <INPUT_EV_REL>;
             codes = <INPUT_REL_X>;
     };
+    /* No track-remainders on purpose: the dropped half-count is what filters out
+     * the sensor's lone 1-count moves while the ball is still. */
+    xy_halve: xy_halve {
+            compatible = "zmk,input-processor-scaler";
+            #input-processor-cells = <2>;
+            type = <INPUT_EV_REL>;
+            codes = <INPUT_REL_X>, <INPUT_REL_Y>;
+    };
     to_wheel: to_wheel {
             compatible = "zmk,input-processor-code-mapper";
             #input-processor-cells = <0>;
@@ -112,11 +122,13 @@
     trackball_mmv_il {
         compatible = "zmk,input-listener";
         device = <&trackball>;
+        input-processors = <&xy_halve 1 2>;
         scroll {
                 layers = <7>;
                 process-next;
+                /* 1/50 at cpi 800 scrolls at the same speed as 1/25 did at cpi 400 */
                 input-processors = <&xy_transf (INPUT_TRANSFORM_Y_INVERT)>
-                                , <&xy_scaler 1 25>, <&x_scaler 0 1>
+                                , <&xy_scaler 1 50>, <&x_scaler 0 1>
                                 , <&to_wheel>;
         };
     };
